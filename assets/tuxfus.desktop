@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Tuxfus
+Comment=Rufus-inspired USB ISO/IMG flasher for Linux (Rust)
+Exec=tuxfus
+Icon=drive-removable-media-usb
+Terminal=false
+Type=Application
+Categories=System;Utility;
+Keywords=rufus;usb;iso;flash;bootable;
