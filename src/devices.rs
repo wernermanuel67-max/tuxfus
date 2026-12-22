@@ -229,11 +229,11 @@ pub fn list_removable_devices() -> Result<Vec<BlockDevice>, String> {
             "NAME,PATH,TYPE,SIZE,MODEL,VENDOR,TRAN,RM,RO,HOTPLUG,MOUNTPOINT,MOUNTPOINTS",
         ])
         .output()
-        .map_err(|e| format!("Konnte lsblk nicht ausführen: {e}"))?;
+        .map_err(|e| format!("Failed to execute lsblk: {e}"))?;
 
     if !output.status.success() {
         return Err(format!(
-            "lsblk fehlgeschlagen: {}",
+            "lsblk failed: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
@@ -246,29 +246,29 @@ pub fn validate_flash_target(device: &BlockDevice, image_path: &Path) -> Vec<Str
     let mut errors = Vec::new();
 
     if !image_path.exists() || !image_path.is_file() {
-        errors.push(format!("Image-Datei nicht gefunden: {}", image_path.display()));
+        errors.push(format!("Image file not found: {}", image_path.display()));
         return errors;
     }
 
     let image_size = match std::fs::metadata(image_path) {
         Ok(meta) => meta.len(),
         Err(e) => {
-            errors.push(format!("Kann Image-Größe nicht lesen: {e}"));
+            errors.push(format!("Unable to read image size: {e}"));
             return errors;
         }
     };
 
     if image_size == 0 {
-        errors.push("Die gewählte Image-Datei ist leer (0 Bytes).".to_string());
+        errors.push("The selected image file is empty (0 bytes).".to_string());
     }
 
     if device.read_only {
-        errors.push(format!("Gerät {} ist schreibgeschützt (Read-Only).", device.path));
+        errors.push(format!("Device {} is read-only.", device.path));
     }
 
     if !device.removable && !ALLOWED_TRANSPORTS.contains(&device.transport.as_str()) {
         errors.push(format!(
-            "Sicherheitsstopp: {} ist kein entfernbares USB/SD-Gerät.",
+            "Safety stop: {} is not a removable USB/SD device.",
             device.path
         ));
     }
@@ -276,7 +276,7 @@ pub fn validate_flash_target(device: &BlockDevice, image_path: &Path) -> Vec<Str
     for mp in &device.mountpoints {
         if PROTECTED_MOUNTPOINTS.contains(&mp.as_str()) {
             errors.push(format!(
-                "Sicherheitsstopp: {} enthält System-Mountpoint '{mp}'.",
+                "Safety stop: {} contains protected system mountpoint '{mp}'.",
                 device.path
             ));
         }
@@ -284,7 +284,7 @@ pub fn validate_flash_target(device: &BlockDevice, image_path: &Path) -> Vec<Str
 
     if image_size > device.size_bytes {
         errors.push(format!(
-            "Image ({}) ist größer als das Zielgerät ({}).",
+            "Image ({}) is larger than the target device ({}).",
             format_bytes(image_size),
             format_bytes(device.size_bytes)
         ));
@@ -397,8 +397,8 @@ mod tests {
         let errs = validate_flash_target(&dev, &tmp);
         let _ = std::fs::remove_file(&tmp);
         assert_eq!(errs.len(), 2);
-        assert!(errs.iter().any(|e| e.contains("schreibgeschützt")));
-        assert!(errs.iter().any(|e| e.contains("größer")));
+        assert!(errs.iter().any(|e| e.contains("read-only")));
+        assert!(errs.iter().any(|e| e.contains("larger")));
     }
 
     #[test]

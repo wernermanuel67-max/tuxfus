@@ -13,10 +13,10 @@ fn print_help() {
     println!(
         "Tuxfus {} — Native Linux port of Rufus (Rust)\n\n\
          USAGE:\n\
-         \ttuxfus                                  Startet die grafische Oberfläche\n\
-         \ttuxfus --list                           Listet sichere entfernbare USB/SD-Geräte auf\n\
-         \ttuxfus --hash <DATEI>                   Berechnet die SHA-256 Prüfsumme einer Datei\n\
-         \ttuxfus --help                           Zeigt diese Hilfe an",
+         \ttuxfus                                  Launch the graphical interface\n\
+         \ttuxfus --list                           List safe removable USB/SD drives\n\
+         \ttuxfus --hash <FILE>                    Compute SHA-256 checksum of a file\n\
+         \ttuxfus --help                           Show this help message",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -29,7 +29,7 @@ fn main() -> ExitCode {
             viewport: eframe::egui::ViewportBuilder::default()
                 .with_inner_size([560.0, 520.0])
                 .with_min_inner_size([480.0, 440.0])
-                .with_title("Tuxfus — Rufus für Linux"),
+                .with_title("Tuxfus — Rufus for Linux"),
             ..Default::default()
         };
         return match eframe::run_native(
@@ -39,7 +39,7 @@ fn main() -> ExitCode {
         ) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("GUI-Fehler: {e}");
+                eprintln!("GUI error: {e}");
                 ExitCode::FAILURE
             }
         };
@@ -52,7 +52,7 @@ fn main() -> ExitCode {
         }
         "--list" => match list_removable_devices() {
             Ok(devs) if devs.is_empty() => {
-                println!("Keine entfernbaren USB/SD-Geräte gefunden.");
+                println!("No removable USB/SD drives found.");
                 ExitCode::SUCCESS
             }
             Ok(devs) => {
@@ -68,13 +68,13 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
             Err(e) => {
-                eprintln!("Fehler: {e}");
+                eprintln!("Error: {e}");
                 ExitCode::FAILURE
             }
         },
         "--hash" => {
             let Some(file) = args.get(1) else {
-                eprintln!("Bitte eine Datei angeben: tuxfus --hash <DATEI>");
+                eprintln!("Please specify a file: tuxfus --hash <FILE>");
                 return ExitCode::FAILURE;
             };
             let path = PathBuf::from(file);
@@ -85,7 +85,7 @@ fn main() -> ExitCode {
                 }
                 Ok(None) => ExitCode::FAILURE,
                 Err(e) => {
-                    eprintln!("Fehler beim Hashen: {e}");
+                    eprintln!("Hashing error: {e}");
                     ExitCode::FAILURE
                 }
             }
@@ -131,13 +131,13 @@ fn main() -> ExitCode {
                     }
                 }
                 _ => {
-                    eprintln!("Fehlende Argumente für --flash-worker (--image und --device erforderlich).");
+                    eprintln!("Missing arguments for --flash-worker (--image and --device required).");
                     ExitCode::FAILURE
                 }
             }
         }
         other => {
-            eprintln!("Unbekanntes Argument: {other}");
+            eprintln!("Unknown argument: {other}");
             print_help();
             ExitCode::FAILURE
         }

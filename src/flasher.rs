@@ -77,7 +77,7 @@ pub fn run_flash_worker(
     let Some(device) = devices.into_iter().find(|d| d.path == device_path) else {
         emit(&FlashEvent::Error {
             message: format!(
-                "Sicherheitsstopp: Gerät {device_path} wurde nicht als sicheres entfernbares USB/SD-Gerät erkannt."
+                "Safety stop: device {device_path} was not recognized as a safe removable USB/SD drive."
             ),
         });
         return 1;
@@ -95,7 +95,7 @@ pub fn run_flash_worker(
         Ok(m) => m.len(),
         Err(e) => {
             emit(&FlashEvent::Error {
-                message: format!("Kann Image nicht lesen: {e}"),
+                message: format!("Unable to read image metadata: {e}"),
             });
             return 1;
         }
@@ -103,14 +103,14 @@ pub fn run_flash_worker(
 
     emit(&FlashEvent::Phase {
         phase: "unmounting".into(),
-        message: "Hänge Partitionen aus…".into(),
+        message: "Unmounting partitions…".into(),
         total: None,
     });
     unmount_device_partitions(&device);
 
     emit(&FlashEvent::Phase {
         phase: "writing".into(),
-        message: "Schreibe Image auf USB-Gerät…".into(),
+        message: "Writing image to USB drive…".into(),
         total: Some(total_bytes),
     });
 
@@ -118,7 +118,7 @@ pub fn run_flash_worker(
         Ok(f) => f,
         Err(e) => {
             emit(&FlashEvent::Error {
-                message: format!("Kann Image nicht öffnen: {e}"),
+                message: format!("Failed to open image file: {e}"),
             });
             return 1;
         }
@@ -128,7 +128,7 @@ pub fn run_flash_worker(
         Ok(f) => f,
         Err(e) => {
             emit(&FlashEvent::Error {
-                message: format!("Kann Zielgerät {} nicht zum Schreiben öffnen: {e}", device.path),
+                message: format!("Failed to open target device {} for writing: {e}", device.path),
             });
             return 1;
         }
@@ -146,7 +146,7 @@ pub fn run_flash_worker(
             Ok(n) => n,
             Err(e) => {
                 emit(&FlashEvent::Error {
-                    message: format!("Lesefehler im Image: {e}"),
+                    message: format!("Read error in image file: {e}"),
                 });
                 return 1;
             }
@@ -158,7 +158,7 @@ pub fn run_flash_worker(
 
         if let Err(e) = dst.write_all(&buf[..n]) {
             emit(&FlashEvent::Error {
-                message: format!("Schreibfehler auf {}: {e}", device.path),
+                message: format!("Write error on {}: {e}", device.path),
             });
             return 1;
         }
@@ -182,12 +182,12 @@ pub fn run_flash_worker(
 
     emit(&FlashEvent::Phase {
         phase: "syncing".into(),
-        message: "Synchronisiere Schreibcache (fsync)…".into(),
+        message: "Flushing write cache (fsync)…".into(),
         total: None,
     });
     if let Err(e) = dst.sync_all() {
         emit(&FlashEvent::Error {
-            message: format!("fsync fehlgeschlagen: {e}"),
+            message: format!("fsync failed: {e}"),
         });
         return 1;
     }
@@ -197,7 +197,7 @@ pub fn run_flash_worker(
         let expected_hex = hex_encode(&h.finalize());
         emit(&FlashEvent::Phase {
             phase: "verifying".into(),
-            message: "Verifiziere geschriebene Daten (SHA-256)…".into(),
+            message: "Verifying written data (SHA-256)…".into(),
             total: Some(total_bytes),
         });
 
@@ -208,7 +208,7 @@ pub fn run_flash_worker(
             Ok(f) => f,
             Err(e) => {
                 emit(&FlashEvent::Error {
-                    message: format!("Kann Gerät zur Verifizierung nicht lesen: {e}"),
+                    message: format!("Unable to open device for verification: {e}"),
                 });
                 return 1;
             }
@@ -226,7 +226,7 @@ pub fn run_flash_worker(
                 Ok(n) => n,
                 Err(e) => {
                     emit(&FlashEvent::Error {
-                        message: format!("Verifizierungs-Lesefehler: {e}"),
+                        message: format!("Verification read error: {e}"),
                     });
                     return 1;
                 }
@@ -254,7 +254,7 @@ pub fn run_flash_worker(
         if actual_hex != expected_hex {
             emit(&FlashEvent::Error {
                 message: format!(
-                    "SHA-256 Verifizierung fehlgeschlagen! Erwartet: {}…, Gefunden: {}…",
+                    "SHA-256 verification failed! Expected: {}…, Found: {}…",
                     &expected_hex[..16],
                     &actual_hex[..16]
                 ),
@@ -266,7 +266,7 @@ pub fn run_flash_worker(
     if eject {
         emit(&FlashEvent::Phase {
             phase: "ejecting".into(),
-            message: "Werfe Gerät sicher aus…".into(),
+            message: "Safely ejecting drive…".into(),
             total: None,
         });
         let _ = Command::new("udisksctl")

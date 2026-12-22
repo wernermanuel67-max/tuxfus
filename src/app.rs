@@ -74,7 +74,7 @@ impl TuxfusApp {
             is_flashing: false,
             flash_rx: None,
             progress_fraction: 0.0,
-            status_text: "Bereit".to_string(),
+            status_text: "Ready".to_string(),
             speed_text: String::new(),
             error_banner: None,
             success_banner: None,
@@ -112,9 +112,9 @@ impl TuxfusApp {
 
     fn pick_image(&mut self, ctx: &egui::Context) {
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("ISO / IMG Datei auswählen")
+            .set_title("Select ISO / IMG File")
             .add_filter("Disk Images", &["iso", "img", "raw"])
-            .add_filter("Alle Dateien", &["*"])
+            .add_filter("All Files", &["*"])
             .pick_file()
         {
             self.image_size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -126,7 +126,6 @@ impl TuxfusApp {
     }
 
     fn start_hash_job(&mut self, path: PathBuf, ctx: egui::Context) {
-        // Cancel any previous hash worker
         self.hash_cancel.store(true, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
         self.hash_cancel = cancel.clone();
@@ -172,14 +171,14 @@ impl TuxfusApp {
         let current_exe = match std::env::current_exe() {
             Ok(p) => p,
             Err(e) => {
-                self.error_banner = Some(format!("Kann eigenen Programmpfad nicht ermitteln: {e}"));
+                self.error_banner = Some(format!("Unable to resolve executable path: {e}"));
                 return;
             }
         };
 
         self.is_flashing = true;
         self.progress_fraction = 0.0;
-        self.status_text = "Warte auf Administrator-Freigabe (pkexec)…".to_string();
+        self.status_text = "Waiting for administrator authorization (pkexec)…".to_string();
         self.speed_text.clear();
         self.error_banner = None;
         self.success_banner = None;
@@ -214,7 +213,7 @@ impl TuxfusApp {
                 Ok(c) => c,
                 Err(e) => {
                     let _ = tx.send(FlashEvent::Error {
-                        message: format!("Konnte pkexec nicht starten: {e}"),
+                        message: format!("Failed to launch pkexec: {e}"),
                     });
                     ctx.request_repaint();
                     return;
@@ -239,10 +238,10 @@ impl TuxfusApp {
             if !saw_terminal_event {
                 let msg = match status {
                     Ok(s) if s.code() == Some(126) || s.code() == Some(127) => {
-                        "Authentifizierung abgebrochen.".to_string()
+                        "Authentication canceled.".to_string()
                     }
-                    Ok(s) => format!("Flash-Vorgang unerwartet beendet (Code: {:?}).", s.code()),
-                    Err(e) => format!("Fehler beim Warten auf Flash-Prozess: {e}"),
+                    Ok(s) => format!("Flash process exited unexpectedly (code: {:?}).", s.code()),
+                    Err(e) => format!("Failed waiting for flash process: {e}"),
                 };
                 let _ = tx.send(FlashEvent::Error { message: msg });
                 ctx.request_repaint();
@@ -299,9 +298,9 @@ impl TuxfusApp {
                             0.0
                         };
                         let label = if phase == "verifying" {
-                            "Verifiziere"
+                            "Verifying"
                         } else {
-                            "Schreibe"
+                            "Writing"
                         };
                         self.status_text = format!(
                             "{label}: {} / {} ({:.1}%)",
@@ -323,25 +322,25 @@ impl TuxfusApp {
                     } => {
                         self.is_flashing = false;
                         self.progress_fraction = 1.0;
-                        self.status_text = "Fertig!".to_string();
+                        self.status_text = "Done!".to_string();
                         self.speed_text.clear();
                         let mut notes = vec![format!(
-                            "{} in {:.1}s geschrieben",
+                            "Wrote {} in {:.1}s",
                             format_bytes(written),
                             elapsed_s
                         )];
                         if verified {
-                            notes.push("SHA-256 verifiziert".into());
+                            notes.push("SHA-256 verified".into());
                         }
                         if ejected {
-                            notes.push("Gerät sicher ausgeworfen".into());
+                            notes.push("Drive safely ejected".into());
                         }
                         self.success_banner = Some(notes.join(" • "));
                         finished = true;
                     }
                     FlashEvent::Error { message } => {
                         self.is_flashing = false;
-                        self.status_text = "Fehler".to_string();
+                        self.status_text = "Error".to_string();
                         self.speed_text.clear();
                         self.error_banner = Some(message);
                         finished = true;
@@ -365,22 +364,22 @@ impl eframe::App for TuxfusApp {
             ui.horizontal(|ui| {
                 ui.heading(egui::RichText::new("Tuxfus").size(24.0).strong());
                 ui.label(
-                    egui::RichText::new("Rufus für Linux  •  Rust")
+                    egui::RichText::new("Rufus for Linux  •  Rust")
                         .color(egui::Color32::from_rgb(150, 160, 180)),
                 );
             });
             ui.separator();
             ui.add_space(6.0);
 
-            // 1. Laufwerk (USB/SD)
+            // 1. Target Drive (USB / SD)
             egui::Frame::group(ui.style())
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("1. Zielgerät (USB / SD)").strong());
+                        ui.label(egui::RichText::new("1. Target Drive (USB / SD)").strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui
-                                .add_enabled(!self.is_flashing, egui::Button::new("↻ Aktualisieren"))
+                                .add_enabled(!self.is_flashing, egui::Button::new("↻ Refresh"))
                                 .clicked()
                             {
                                 self.refresh_devices();
@@ -394,13 +393,13 @@ impl eframe::App for TuxfusApp {
                     } else if self.devices.is_empty() {
                         ui.colored_label(
                             egui::Color32::from_rgb(240, 190, 90),
-                            "Kein entfernbares USB- oder SD-Gerät gefunden. Stick einstecken & aktualisieren.",
+                            "No removable USB or SD drive detected. Insert a drive and click Refresh.",
                         );
                     } else {
                         let current_label = self
                             .selected_device()
                             .map(|d| d.display_name())
-                            .unwrap_or_else(|| "Gerät wählen…".into());
+                            .unwrap_or_else(|| "Select drive…".into());
 
                         ui.add_enabled_ui(!self.is_flashing, |ui| {
                             egui::ComboBox::from_id_salt("device_combo")
@@ -422,7 +421,7 @@ impl eframe::App for TuxfusApp {
                             let ro_note = if dev.read_only { " • READ-ONLY!" } else { "" };
                             ui.label(
                                 egui::RichText::new(format!(
-                                    "Transport: {} • Schutz aktiv: interne Festplatten sind ausgeblendet{ro_note}",
+                                    "Transport: {} • Protection active: internal disks are hidden{ro_note}",
                                     dev.transport.to_uppercase()
                                 ))
                                 .small()
@@ -434,16 +433,16 @@ impl eframe::App for TuxfusApp {
 
             ui.add_space(8.0);
 
-            // 2. Startart / ISO Auswahl
+            // 2. Boot Selection (ISO / IMG)
             egui::Frame::group(ui.style())
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
-                    ui.label(egui::RichText::new("2. Abbild-Datei (ISO / IMG)").strong());
+                    ui.label(egui::RichText::new("2. Boot Selection (ISO / IMG)").strong());
                     ui.add_space(4.0);
 
                     ui.horizontal(|ui| {
                         if ui
-                            .add_enabled(!self.is_flashing, egui::Button::new("📂 AUSWAHL…"))
+                            .add_enabled(!self.is_flashing, egui::Button::new("📂 SELECT…"))
                             .clicked()
                         {
                             self.pick_image(ctx);
@@ -456,7 +455,7 @@ impl eframe::App for TuxfusApp {
                             ui.label(format!("{fname} ({})", format_bytes(self.image_size)));
                         } else {
                             ui.label(
-                                egui::RichText::new("Keine Datei gewählt")
+                                egui::RichText::new("No file selected")
                                     .color(egui::Color32::GRAY),
                             );
                         }
@@ -470,7 +469,7 @@ impl eframe::App for TuxfusApp {
                                 ui.add(
                                     egui::ProgressBar::new(p)
                                         .desired_width(180.0)
-                                        .text(format!("Berechne… {:.0}%", p * 100.0)),
+                                        .text(format!("Computing… {:.0}%", p * 100.0)),
                                 );
                             });
                         } else if let Some(hash) = &self.hash_result {
@@ -483,50 +482,50 @@ impl eframe::App for TuxfusApp {
                                         .color(egui::Color32::from_rgb(160, 210, 255)),
                                 );
                                 ui.label(egui::RichText::new("…").small());
-                                if ui.small_button("Kopieren").clicked() {
+                                if ui.small_button("Copy").clicked() {
                                     ctx.copy_text(hash.clone());
                                 }
                             });
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new("Prüfen:").small());
+                                ui.label(egui::RichText::new("Verify:").small());
                                 ui.add(
                                     egui::TextEdit::singleline(&mut self.expected_hash)
-                                        .hint_text("Erwarteten SHA-256 einfügen…")
+                                        .hint_text("Paste expected SHA-256 hash…")
                                         .desired_width(260.0),
                                 );
                                 if !self.expected_hash.trim().is_empty() {
                                     if verify_hash_match(hash, &self.expected_hash) {
                                         ui.colored_label(
                                             egui::Color32::from_rgb(90, 220, 130),
-                                            "✓ Stimmt überein",
+                                            "✓ Match",
                                         );
                                     } else {
                                         ui.colored_label(
                                             egui::Color32::LIGHT_RED,
-                                            "✗ Abweichung!",
+                                            "✗ Mismatch!",
                                         );
                                     }
                                 }
                             });
                         } else if let Some(err) = &self.hash_error {
-                            ui.colored_label(egui::Color32::LIGHT_RED, format!("Hash-Fehler: {err}"));
+                            ui.colored_label(egui::Color32::LIGHT_RED, format!("Hash error: {err}"));
                         }
                     }
                 });
 
             ui.add_space(8.0);
 
-            // 3. Optionen
+            // 3. Write Options
             egui::Frame::group(ui.style())
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
-                    ui.label(egui::RichText::new("3. Schreib-Optionen (DD-Image-Modus)").strong());
+                    ui.label(egui::RichText::new("3. Write Options (DD Image Mode)").strong());
                     ui.add_space(4.0);
 
                     ui.add_enabled_ui(!self.is_flashing, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label("Blockgröße:");
+                            ui.label("Block size:");
                             egui::ComboBox::from_id_salt("bs_combo")
                                 .width(80.0)
                                 .selected_text(&self.block_size)
@@ -540,9 +539,9 @@ impl eframe::App for TuxfusApp {
                                     }
                                 });
                             ui.add_space(12.0);
-                            ui.checkbox(&mut self.verify_after_flash, "Nach Schreiben verifizieren (SHA-256)");
+                            ui.checkbox(&mut self.verify_after_flash, "Verify after writing (SHA-256)");
                         });
-                        ui.checkbox(&mut self.eject_after_flash, "Gerät nach Abschluss sicher auswerfen");
+                        ui.checkbox(&mut self.eject_after_flash, "Safely eject drive when finished");
                     });
                 });
 
@@ -598,7 +597,7 @@ impl eframe::App for TuxfusApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let start_btn = egui::Button::new(
                     egui::RichText::new(if self.is_flashing {
-                        "Schreibt…"
+                        "Writing…"
                     } else {
                         "▶ START"
                     })
@@ -616,14 +615,14 @@ impl eframe::App for TuxfusApp {
         // Double-confirmation safety dialog
         if self.show_confirm_modal {
             let mut open = true;
-            egui::Window::new("⚠ WARNUNG: ALLE DATEN WERDEN GELÖSCHT")
+            egui::Window::new("⚠ WARNING: ALL DATA WILL BE DESTROYED")
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
                 .open(&mut open)
                 .show(ctx, |ui| {
                     if let (Some(dev), Some(img)) = (self.selected_device(), &self.image_path) {
-                        ui.label("Du bist dabei, folgendes Laufwerk vollständig zu überschreiben:");
+                        ui.label("You are about to completely overwrite the following drive:");
                         ui.add_space(6.0);
                         ui.label(
                             egui::RichText::new(dev.display_name())
@@ -634,18 +633,18 @@ impl eframe::App for TuxfusApp {
                         ui.add_space(8.0);
                         ui.colored_label(
                             egui::Color32::LIGHT_RED,
-                            "Alle vorhandenen Partitionen und Dateien auf diesem USB-Gerät gehen unwiderruflich verloren!",
+                            "All existing partitions and files on this USB drive will be permanently lost!",
                         );
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
-                            if ui.button("Abbrechen").clicked() {
+                            if ui.button("Cancel").clicked() {
                                 self.show_confirm_modal = false;
                             }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     let confirm = egui::Button::new(
-                                        egui::RichText::new("Ja, jetzt flashen")
+                                        egui::RichText::new("Yes, flash now")
                                             .color(egui::Color32::WHITE)
                                             .strong(),
                                     )
